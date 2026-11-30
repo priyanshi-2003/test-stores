@@ -88,10 +88,11 @@ install_magento() {
         --language=en_US --currency=USD --timezone=Europe/Bucharest \
         --search-engine=opensearch --opensearch-host=opensearch --opensearch-port=9200"
 
-  log "Turning off admin 2FA (so API tokens work) and making admin tokens last a year"
+  log "Turning off admin 2FA (so API tokens work) and making admin tokens last a year (JWT: minutes)"
   mx 'php bin/magento module:disable Magento_AdminAdobeImsTwoFactorAuth Magento_TwoFactorAuth \
       && php bin/magento setup:upgrade \
       && php bin/magento config:set oauth/access_token_lifetime/admin 8760 \
+      && php bin/magento config:set webapi/jwtauth/admin_expiration 525600 \
       && php bin/magento config:set oauth/consumer/enable_integration_as_bearer 1 \
       && php bin/magento cache:flush'
   mx "touch $DONE_MARKER"

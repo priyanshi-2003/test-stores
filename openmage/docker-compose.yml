@@ -1,0 +1,40 @@
+# OpenMage LTS (Magento 1 fork) test store: http://localhost:8086
+# Run ./setup.sh rather than compose directly; it installs OpenMage, creates an API user and products.
+# Local test data only. Passwords are fixed on purpose.
+#
+# Versions (checked together on 2026-11-30):
+#   OpenMage LTS v20.19.1 (released 2026-11-19) on PHP 8.3 + Apache (built from ./Dockerfile)
+#   MariaDB 10.11 LTS
+
+name: openmage
+
+services:
+  db:
+    image: docker.io/library/mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: openmage
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  openmage:
+    build: .
+    image: openmage-store/openmage:v20.19.1
+    restart: unless-stopped
+    ports:
+      - "8086:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - html:/var/www/html
+
+volumes:
+  db:
+  html:

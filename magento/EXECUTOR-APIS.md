@@ -6,7 +6,8 @@ Every call was tested against the local store by [`api-tests.sh`](api-tests.sh):
 
 ## How the Magento REST API works
 - **Base:** `{base_url}/rest/V1` (store-specific: `{base_url}/rest/{store_code}/V1`).
-- **Admin calls:** `Authorization: Bearer {token}`. In production, use an **Integration token** (System → Integrations), which doesn't expire; turn on *Stores → Configuration → Services → OAuth → "Allow OAuth Access Tokens to be used as standalone Bearer tokens"*. Admin tokens from `/integration/admin/token` expire (4 hours by default) and need 2FA turned off.
+- **Admin calls:** `Authorization: Bearer {token}`. In production, use an **Integration token** (System → Integrations), which doesn't expire. From 2.4.4 it only works as a bearer token if *Stores → Configuration → Services → OAuth → "Allow OAuth Access Tokens to be used as standalone Bearer tokens"* is on (`oauth/consumer/enable_integration_as_bearer = 1`). Admin tokens from `/integration/admin/token` are JWTs from 2.4.4 that last **60 minutes** unless `webapi/jwtauth/admin_expiration` (minutes) is raised, and need 2FA turned off.
+- **Other Magento versions and editions** (2.3, Adobe Commerce SaaS, Magento 1 / OpenMage): see [`VERSIONS.md`](VERSIONS.md). On Adobe Commerce SaaS the guest-cart REST calls in section 6 don't exist; use the GraphQL cart flow in [`graphql-tests.sh`](graphql-tests.sh), which works on every Magento 2.
 - **Guest cart calls** (`/guest-carts/{cartId}/…`): **no auth**. The cart id is a random masked id that acts as the key.
 - **Search:** `searchCriteria[filter_groups][0][filters][0][field]=…&[value]=…&[condition_type]=eq|like|in|gteq…`, `searchCriteria[pageSize]`, `[currentPage]`, `[sortOrders][0][field|direction]`.
 - **Bodies:** JSON. **Money:** numbers, e.g. `86.6`.
