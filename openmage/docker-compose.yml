@@ -34,6 +34,8 @@ services:
         condition: service_healthy
     volumes:
       - html:/var/www/html
+      # Lets the store run behind an HTTPS tunnel (see ../tunnel/apache-forwarded-https.conf).
+      - ../tunnel/apache-forwarded-https.conf:/etc/apache2/conf-enabled/forwarded-https.conf:ro
 
 volumes:
   db:

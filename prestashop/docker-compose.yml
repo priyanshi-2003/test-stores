@@ -49,6 +49,12 @@ services:
       ADMIN_PASSWD: Admin12345!
     volumes:
       - html:/var/www/html
+      # Let the store run behind an HTTPS tunnel: answer on the request's own host
+      # (the two ./override folders) and treat X-Forwarded-Proto: https as https
+      # (../tunnel/apache-forwarded-https.conf).
+      - ./override/classes/shop:/var/www/html/override/classes/shop:ro
+      - ./override/modules/ps_mainmenu:/var/www/html/override/modules/ps_mainmenu:ro
+      - ../tunnel/apache-forwarded-https.conf:/etc/apache2/conf-enabled/forwarded-https.conf:ro
 
 volumes:
   db:

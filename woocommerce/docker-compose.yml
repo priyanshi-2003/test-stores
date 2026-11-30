@@ -38,8 +38,17 @@ services:
       WORDPRESS_DB_PASSWORD: root
       WORDPRESS_DB_NAME: wordpress
       # "local" lets WordPress application passwords (API login) work over plain HTTP.
+      # WP_HOME/WP_SITEURL follow the request's own host, so the store answers on
+      # localhost:8081 and through a tunnel (cloudflared, ngrok) without a localhost redirect.
+      # HTTPS comes from X-Forwarded-Proto, which the image's wp-config.php already maps.
+      # "$$" is compose's escape for a literal "$".
       WORDPRESS_CONFIG_EXTRA: |
         define('WP_ENVIRONMENT_TYPE', 'local');
+        if (!empty($$_SERVER['HTTP_HOST'])) {
+          $$base = ((!empty($$_SERVER['HTTPS']) && $$_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . $$_SERVER['HTTP_HOST'];
+          define('WP_HOME', $$base);
+          define('WP_SITEURL', $$base);
+        }
     volumes:
       - html:/var/www/html
 

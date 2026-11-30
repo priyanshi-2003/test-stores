@@ -72,6 +72,30 @@ install_opencart() {
   ok "installed"
 }
 
+follow_host() {
+  # OpenCart's installer writes http://localhost:8084/ into both config.php files, which sends a
+  # visitor arriving through a tunnel back to localhost. Build the address from the request's
+  # own host instead (https when the tunnel says so), so localhost and any tunnel URL both work.
+  # Without a request (CLI) it falls back to $URL. Safe to re-run: a rewritten file has no
+  # quoted address left to match.
+  local base
+  base="((!empty(\$_SERVER['HTTPS']) && \$_SERVER['HTTPS'] !== 'off') ? 'https://' : 'http://') . (\$_SERVER['HTTP_HOST'] ?? '${URL#http://}') . '/'"
+  dc exec -T -u www-data -e BASE="$base" opencart php -r '
+    $b = getenv("BASE");
+    $files = [
+      "/var/www/html/config.php"       => ["HTTP_SERVER" => $b],
+      "/var/www/html/admin/config.php" => ["HTTP_SERVER" => "$b . \x27admin/\x27", "HTTP_CATALOG" => $b],
+    ];
+    foreach ($files as $file => $defines) {
+      $s = file_get_contents($file);
+      foreach ($defines as $name => $expr) {
+        $s = preg_replace("/define\(\x27$name\x27, \x27[^\x27]*\x27\);/", "define(\x27$name\x27, $expr);", $s);
+      }
+      file_put_contents($file, $s);
+    }'
+  ok "the store follows the request host (localhost or a tunnel)"
+}
+
 allow_ip() {   # allow_ip <ip>
   local api_id
   api_id=$(sql "SELECT api_id FROM oc_api WHERE username = 'Default' LIMIT 1")
@@ -122,6 +146,7 @@ install() {
   dc up -d --build
   wait_http "$URL/" 60
   install_opencart
+  follow_host
   setup_api
   smoke_test
   printf '\n\033[1;32mOpenCart is ready.\033[0m\n'

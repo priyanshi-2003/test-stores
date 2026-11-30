@@ -99,6 +99,31 @@ install_magento() {
   ok "installed"
 }
 
+follow_host() {
+  # The installer stores http://localhost:8083/ as the base URL, and Magento redirects every
+  # other host there, so a visitor arriving through a tunnel is sent back to localhost.
+  #  1. Magento's own {{base_url}} placeholder resolves to the request's scheme and host
+  #     (https from X-Forwarded-Proto, which Magento reads itself).
+  #  2. Magento bakes that resolved URL into its config, layout and block caches, so the
+  #     cache namespace (id_prefix in app/etc/env.php) gets a suffix per request host: each
+  #     host keeps its own cached pages and all caches stay on. CLI runs use the plain prefix.
+  # bin/magento cache:enable/disable and setup:* rewrite env.php and drop step 2, so this
+  # runs last and on every ./setup.sh. bin/magento cache:flush clears every host's cache.
+  dc exec -T -u www-data -w /var/www/html magento bash <<'EOF'
+set -e
+bin/magento config:set web/unsecure/base_url '{{base_url}}' >/dev/null
+bin/magento config:set web/secure/base_url '{{base_url}}' >/dev/null
+php -r '
+  $f = "app/etc/env.php"; $s = file_get_contents($f);
+  $host = "(isset(\$_SERVER[\x27HTTP_HOST\x27]) ? substr(md5(strtolower(\$_SERVER[\x27HTTP_HOST\x27])), 0, 8) . \x27_\x27 : \x27\x27)";
+  $s = preg_replace("/(\x27id_prefix\x27 => \x27[^\x27]*\x27)(\s*\n)/", "\$1 . $host\$2", $s);
+  file_put_contents($f, $s);'
+php -l app/etc/env.php >/dev/null
+bin/magento cache:flush >/dev/null
+EOF
+  ok "the store follows the request host (localhost or a tunnel)"
+}
+
 create_products() {
   local token=$1 count
   count=$(curl -sfg -m 30 -H "Authorization: Bearer $token" \
@@ -170,6 +195,7 @@ install() {
   dc up -d --build
   download_magento
   install_magento
+  follow_host
   wait_http "$URL/" 60
   local token
   token=$(admin_token)

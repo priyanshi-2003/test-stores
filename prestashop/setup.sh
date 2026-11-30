@@ -58,6 +58,17 @@ check_install() {
   ok "PrestaShop $have installed (demo products and orders included)"
 }
 
+follow_host() {
+  # docker-compose.yml mounts ./override/ so the store answers on the request's own host
+  # (localhost or a tunnel URL) instead of redirecting to localhost:8082. Two more steps:
+  # the Smarty cache is turned off because it keeps rendered module HTML (sliders, banners,
+  # product lists) with the first visitor's host in its links, and the cache folder is
+  # cleared so PrestaShop picks up the mounted overrides.
+  sql "UPDATE ps_configuration SET value = '0' WHERE name = 'PS_SMARTY_CACHE'"
+  dc exec -T prestashop sh -c 'rm -rf /var/www/html/var/cache/prod/* /var/www/html/var/cache/dev/*'
+  ok "the store follows the request host (localhost or a tunnel)"
+}
+
 enable_webservice() {
   if [ -f "$CREDS" ]; then
     ok "webservice key already in $CREDS"
@@ -129,6 +140,7 @@ install() {
   dc up -d
   wait_http "$URL/" 180
   check_install
+  follow_host
   enable_webservice
   smoke_test
   printf '\n\033[1;32mPrestaShop is ready.\033[0m\n'

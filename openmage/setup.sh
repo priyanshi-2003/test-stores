@@ -47,6 +47,26 @@ rpc() {
     -d "{\"jsonrpc\":\"2.0\",\"method\":\"call\",\"params\":[null,\"$1\",${2:-[]}],\"id\":1}" "$URL/api.php?type=jsonrpc"
 }
 
+follow_host() {
+  # The installer stores http://localhost:8086/ as the base URL, and OpenMage redirects every
+  # other host there, so a visitor arriving through a tunnel is sent back to localhost.
+  # OpenMage's own {{base_url}} placeholder resolves to the request's scheme and host instead,
+  # so localhost and any tunnel URL both work. Two caches are turned off because they would
+  # keep the first visitor's host: "config" (it stores each store's resolved base URL) and
+  # "block_html" (rendered menus and links). Pages stay fast enough for a test store.
+  om php -r '
+    require "app/Mage.php"; Mage::app("admin");
+    $c = Mage::getConfig();
+    $c->saveConfig("web/unsecure/base_url", "{{base_url}}");
+    $c->saveConfig("web/secure/base_url", "{{base_url}}");
+    $use = Mage::app()->useCache();
+    $use["config"] = 0;
+    $use["block_html"] = 0;
+    Mage::app()->saveUseCache($use);
+    Mage::app()->getCacheInstance()->flush();'
+  ok "the store follows the request host (localhost or a tunnel)"
+}
+
 install() {
   command -v curl >/dev/null || die "curl is not installed"
   log "Building the image (first time ~5 min) and starting containers"
@@ -67,6 +87,7 @@ install() {
       --admin_email "$ADMIN_EMAIL" --admin_username "$ADMIN_USER" --admin_password "$ADMIN_PASS"
   fi
   ok "OpenMage $have installed"
+  follow_host
 
   if [ ! -f "$CREDS" ]; then
     log "Creating the API user (role with full access) and a 10% coupon"
